@@ -126,6 +126,13 @@ $login_error = '';
 </head>
 <body class="hold-transition login-page">
   <div class="login-box">
+    <!-- Tombol Login Admin/Staff di pojok kanan atas -->
+    <div style="position: fixed; top: 20px; right: 20px; z-index: 1000;">
+      <a href="index.php" class="btn btn-warning" style="border-radius: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); font-weight: 600;">
+        <i class="fa fa-user-secret"></i> Login Admin / Staff
+      </a>
+    </div>
+
     <div class="login-box-body">
       <p class="login-box-msg">Login User (Pelanggan)</p>
       <?php if (!empty($login_error)): ?>
