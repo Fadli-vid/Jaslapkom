@@ -1,0 +1,35 @@
+# Nonaktifkan listing direktori (InfinityFree / Apache)
+Options -Indexes
+
+# Blokir akses langsung ke file sensitif & konfigurasi
+<FilesMatch "^\.(env|env\.example|gitignore|htaccess)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+<FilesMatch "^(composer\.json|composer\.lock|package\.json|package-lock\.json|yarn\.lock|Gruntfile\.js|bower\.json)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Blokir akses HTTP langsung ke folder internal
+    RewriteRule ^(app|bootstrap|config|database|Database|views|tests|vendor)/ - [F,L,NC]
+
+    # Arahkan seluruh request non-file ke Front Controller index.php
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [L,QSA]
+</IfModule>

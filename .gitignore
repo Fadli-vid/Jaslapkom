@@ -1,0 +1,20 @@
+# Environment & Secrets
+.env
+.env.*.local
+
+# Dependencies
+/vendor/
+/node_modules/
+
+# Generated / Temporary files
+/library/phpqrcode/temp/*
+!/library/phpqrcode/temp/.gitkeep
+/gambar/qr/*
+!/gambar/qr/.gitkeep
+/public/uploads/qr/*
+!/public/uploads/qr/.gitkeep
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+*.log
