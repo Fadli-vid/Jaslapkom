@@ -30,10 +30,23 @@ final class AuthController
         }
 
         Response::html(View::render('auth/login_user', [
-            'title' => 'Login Pelanggan',
+            'title' => 'Sign In',
             'error' => Session::flash('error'),
             'success' => Session::flash('success'),
-        ], 'layouts/auth'));
+        ], 'layouts/auth_user'));
+    }
+
+    public function showUserRegister(Request $request): void
+    {
+        if (Auth::check(Auth::ROLE_PELANGGAN)) {
+            Response::redirect(url('/'));
+        }
+
+        Response::html(View::render('auth/register_user', [
+            'title' => 'Sign Up',
+            'error' => Session::flash('error'),
+            'success' => Session::flash('success'),
+        ], 'layouts/auth_user'));
     }
 
     public function userLogin(Request $request): void
@@ -59,15 +72,21 @@ final class AuthController
         $alamat = trim((string) $request->input('alamat', ''));
         $noHp = trim((string) $request->input('no_hp', ''));
         $password = (string) $request->input('password', '');
+        $confirm = (string) $request->input('password_confirmation', '');
 
         if ($idPelanggan === '' || $nama === '' || $alamat === '' || $noHp === '' || $password === '') {
             Session::flash('error', 'Semua field pendaftaran wajib diisi.');
-            Response::redirect(url('/auth/user'));
+            Response::redirect(url('/auth/register'));
+        }
+
+        if ($confirm !== '' && $password !== $confirm) {
+            Session::flash('error', 'Konfirmasi password tidak cocok.');
+            Response::redirect(url('/auth/register'));
         }
 
         if ($this->pelangganModel->find($idPelanggan) !== null) {
-            Session::flash('error', 'ID Pelanggan sudah terdaftar. Gunakan ID lain.');
-            Response::redirect(url('/auth/user'));
+            Session::flash('error', 'Username atau ID Pelanggan sudah terdaftar. Gunakan ID lain.');
+            Response::redirect(url('/auth/register'));
         }
 
         $this->pelangganModel->create(
@@ -78,7 +97,7 @@ final class AuthController
             AuthService::hashPassword($password)
         );
 
-        Session::flash('success', 'Pendaftaran berhasil! Silakan login.');
+        Session::flash('success', 'Pendaftaran berhasil! Silakan login dengan akun baru Anda.');
         Response::redirect(url('/auth/user'));
     }
 
@@ -101,26 +120,23 @@ final class AuthController
     {
         $username = trim((string) $request->input('username', ''));
         $password = (string) $request->input('password', '');
-        $level = (string) $request->input('level', 'staff');
 
-        if ($level === Auth::ROLE_ADMIN) {
-            $user = $this->authService->attempt(Auth::ROLE_ADMIN, $username, $password);
-            if ($user === null) {
-                Session::flash('error', 'Username atau Password Admin salah.');
-                Response::redirect(url('/auth/staff'));
-            }
-            Auth::login(Auth::ROLE_ADMIN, (int) $user->id, (string) $user->nama);
-            Response::redirect(url('/admin'));
-        }
-
-        $user = $this->authService->attempt(Auth::ROLE_STAFF, $username, $password);
-        if ($user === null) {
-            Session::flash('error', 'Username atau Password Staff salah.');
+        if ($username === '' || $password === '') {
+            Session::flash('error', 'Username dan Password wajib diisi.');
             Response::redirect(url('/auth/staff'));
         }
 
-        Auth::login(Auth::ROLE_STAFF, (int) $user->id, (string) $user->nama);
-        Response::redirect(url('/transaksi'));
+        $portalAuth = $this->authService->attemptPortal($username, $password);
+        if ($portalAuth === null) {
+            Session::flash('error', 'Username atau Password salah.');
+            Response::redirect(url('/auth/staff'));
+        }
+
+        $role = $portalAuth['role'];
+        $user = $portalAuth['user'];
+        Auth::login($role, (int) $user->id, (string) $user->nama);
+
+        Response::redirect(url($role === Auth::ROLE_ADMIN ? '/admin' : '/transaksi'));
     }
 
     public function logout(Request $request): void

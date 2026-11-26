@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-$flashSuccess = flash('success');
-$flashError = flash('error');
+$flashSuccess = $success ?? flash('success');
+$flashError = $error ?? flash('error');
 ?>
 <?php if (is_string($flashSuccess) && $flashSuccess !== ''): ?>
   <div class="alert alert-success alert-dismissible">

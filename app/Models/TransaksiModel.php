@@ -5,21 +5,50 @@ declare(strict_types=1);
 namespace App\Models;
 
 /**
- * Model data Transaksi servis (`transaksi`).
+ * Model data Transaksi servis (`transaksi`) dengan 4 status baku.
  */
 final class TransaksiModel extends BaseModel
 {
+    public const STATUS_MENUNGGU = 'Menunggu';
+    public const STATUS_DIKERJAKAN = 'Dikerjakan';
+    public const STATUS_SIAP_DIAMBIL = 'Selesai (Menunggu Diambil)';
+    public const STATUS_DITERIMA = 'Selesai (Diterima)';
+
+    /** @var list<string> */
+    public const ACTIVE_STATUSES = [
+        self::STATUS_MENUNGGU,
+        self::STATUS_DIKERJAKAN,
+        self::STATUS_SIAP_DIAMBIL,
+    ];
+
+    /** @var list<string> */
+    public const STATUSES = [
+        self::STATUS_MENUNGGU,
+        self::STATUS_DIKERJAKAN,
+        self::STATUS_SIAP_DIAMBIL,
+        self::STATUS_DITERIMA,
+    ];
+
     protected string $table = 'transaksi';
     protected string $primaryKey = 'invoice';
 
     /**
      * @return list<object>
      */
-    public function getAktif(): array
+    public function getAktif(?string $status = null): array
     {
-        return $this->fetchAll(
-            "SELECT * FROM `transaksi` WHERE `nama_pengambil` = '' OR `nama_pengambil` IS NULL ORDER BY `tanggal_masuk` DESC, `invoice` DESC"
-        );
+        $sql = "SELECT * FROM `transaksi`
+                WHERE (`nama_pengambil` = '' OR `nama_pengambil` IS NULL)
+                  AND `status` != :status_diterima";
+        $params = ['status_diterima' => self::STATUS_DITERIMA];
+
+        if ($status !== null && in_array($status, self::ACTIVE_STATUSES, true)) {
+            $sql .= ' AND `status` = :status_filter';
+            $params['status_filter'] = $status;
+        }
+
+        $sql .= ' ORDER BY `tanggal_masuk` DESC, `invoice` DESC';
+        return $this->fetchAll($sql, $params);
     }
 
     /**
@@ -28,7 +57,11 @@ final class TransaksiModel extends BaseModel
     public function getSelesai(): array
     {
         return $this->fetchAll(
-            "SELECT * FROM `transaksi` WHERE `nama_pengambil` != '' AND `nama_pengambil` IS NOT NULL ORDER BY `tanggal_selesai` DESC, `invoice` DESC"
+            "SELECT * FROM `transaksi`
+             WHERE (`nama_pengambil` != '' AND `nama_pengambil` IS NOT NULL)
+                OR `status` = :status_diterima
+             ORDER BY `tanggal_selesai` DESC, `invoice` DESC",
+            ['status_diterima' => self::STATUS_DITERIMA]
         );
     }
 
@@ -37,9 +70,109 @@ final class TransaksiModel extends BaseModel
      */
     public function getByDateRange(string $startDate, string $endDate): array
     {
-        return $this->fetchAll(
-            'SELECT * FROM `transaksi` WHERE `tanggal_masuk` BETWEEN :start AND :end ORDER BY `tanggal_masuk` DESC, `invoice` DESC',
-            ['start' => $startDate, 'end' => $endDate]
+        return $this->getFiltered(null, $startDate, $endDate);
+    }
+
+    /**
+     * Filter laporan & transaksi berdasarkan status dan/atau rentang tanggal masuk.
+     *
+     * @return list<object>
+     */
+    public function getFiltered(?string $status = null, ?string $startDate = null, ?string $endDate = null): array
+    {
+        $conditions = [];
+        $params = [];
+
+        if ($status !== null && $status !== '' && in_array($status, self::STATUSES, true)) {
+            $conditions[] = '`status` = :status';
+            $params['status'] = $status;
+        }
+
+        if ($startDate !== null && $startDate !== '' && $endDate !== null && $endDate !== '') {
+            $conditions[] = '`tanggal_masuk` BETWEEN :start AND :end';
+            $params['start'] = $startDate;
+            $params['end'] = $endDate;
+        }
+
+        $sql = 'SELECT * FROM `transaksi`';
+        if (!empty($conditions)) {
+            $sql .= ' WHERE ' . implode(' AND ', $conditions);
+        }
+        $sql .= ' ORDER BY `tanggal_masuk` DESC, `invoice` DESC';
+
+        return $this->fetchAll($sql, $params);
+    }
+
+    /**
+     * Ringkasan KPI jumlah transaksi per status baku dan omzet bulan berjalan.
+     *
+     * @return array{
+     *   menunggu: int,
+     *   dikerjakan: int,
+     *   siap_diambil: int,
+     *   diterima: int,
+     *   total_aktif: int,
+     *   omzet_selesai: int,
+     *   omzet_bulan_ini: int
+     * }
+     */
+    public function getSummaryStats(): array
+    {
+        $counts = [
+            self::STATUS_MENUNGGU => 0,
+            self::STATUS_DIKERJAKAN => 0,
+            self::STATUS_SIAP_DIAMBIL => 0,
+            self::STATUS_DITERIMA => 0,
+        ];
+
+        $rows = $this->fetchAll('SELECT `status`, COUNT(*) AS total FROM `transaksi` GROUP BY `status`');
+        foreach ($rows as $row) {
+            $st = (string) ($row->status ?? '');
+            if (array_key_exists($st, $counts)) {
+                $counts[$st] = (int) $row->total;
+            }
+        }
+
+        $omzetSelesaiRow = $this->fetchOne(
+            'SELECT COALESCE(SUM(`biaya`), 0) AS total FROM `transaksi` WHERE `status` = :st',
+            ['st' => self::STATUS_DITERIMA]
+        );
+        $omzetBulanRow = $this->fetchOne(
+            'SELECT COALESCE(SUM(`biaya`), 0) AS total FROM `transaksi`
+             WHERE `status` = :st
+               AND YEAR(`tanggal_masuk`) = YEAR(CURDATE())
+               AND MONTH(`tanggal_masuk`) = MONTH(CURDATE())',
+            ['st' => self::STATUS_DITERIMA]
+        );
+
+        return [
+            'menunggu' => $counts[self::STATUS_MENUNGGU],
+            'dikerjakan' => $counts[self::STATUS_DIKERJAKAN],
+            'siap_diambil' => $counts[self::STATUS_SIAP_DIAMBIL],
+            'diterima' => $counts[self::STATUS_DITERIMA],
+            'total_aktif' => $counts[self::STATUS_MENUNGGU] + $counts[self::STATUS_DIKERJAKAN] + $counts[self::STATUS_SIAP_DIAMBIL],
+            'omzet_selesai' => (int) ($omzetSelesaiRow->total ?? 0),
+            'omzet_bulan_ini' => (int) ($omzetBulanRow->total ?? 0),
+        ];
+    }
+
+    /**
+     * Mengambil detail transaksi lengkap beserta nama layanan & sparepart dari katalog.
+     */
+    public function findDetailWithCatalog(string $invoice): ?object
+    {
+        return $this->fetchOne(
+            'SELECT t.*,
+                    ds.`keterangan` AS `nama_layanan`,
+                    ds.`harga_jasa` AS `harga_layanan`,
+                    d.`nama` AS `nama_sparepart`,
+                    d.`harga` AS `harga_sparepart`
+             FROM `transaksi` t
+             LEFT JOIN `daftar_service` ds ON ds.`id` = t.`jenis_layanan`
+             LEFT JOIN `daftar` d ON d.`id` = t.`jenis_sparepart`
+             WHERE t.`invoice` = :invoice
+             LIMIT 1',
+            ['invoice' => $invoice]
         );
     }
 
@@ -145,11 +278,12 @@ final class TransaksiModel extends BaseModel
             "UPDATE `transaksi`
              SET `tanggal_selesai` = CURDATE(),
                  `nama_pengambil` = :nama_pengambil,
-                 `status` = 'Selesai'
+                 `status` = :status_diterima
              WHERE `invoice` = :invoice",
             [
                 'invoice' => $invoice,
                 'nama_pengambil' => $namaPengambil,
+                'status_diterima' => self::STATUS_DITERIMA,
             ]
         );
     }

@@ -50,6 +50,82 @@ abstract class BaseModel
     }
 
     /**
+     * Menggeser urutan baris ('up' atau 'down') berdasarkan kolom `urutan`.
+     */
+    public function moveOrder(int $id, string $direction, string $extraWhere = ''): bool
+    {
+        $sql = "SELECT `{$this->primaryKey}` AS id, `urutan` FROM `{$this->table}`";
+        if ($extraWhere !== '') {
+            $sql .= " WHERE {$extraWhere}";
+        }
+        $sql .= " ORDER BY `urutan` ASC, `{$this->primaryKey}` ASC";
+
+        $rows = $this->fetchAll($sql);
+        $count = count($rows);
+        if ($count < 2) {
+            return false;
+        }
+
+        // Pastikan seluruh baris memiliki urutan unik berurutan (1..N)
+        $targetIdx = null;
+        foreach ($rows as $idx => $row) {
+            $expected = $idx + 1;
+            if ((int) $row->urutan !== $expected) {
+                $this->execute(
+                    "UPDATE `{$this->table}` SET `urutan` = :u WHERE `{$this->primaryKey}` = :id",
+                    ['u' => $expected, 'id' => $row->id]
+                );
+                $row->urutan = $expected;
+            }
+            if ((int) $row->id === $id) {
+                $targetIdx = $idx;
+            }
+        }
+
+        if ($targetIdx === null) {
+            return false;
+        }
+
+        $swapIdx = $direction === 'up' ? $targetIdx - 1 : $targetIdx + 1;
+        if ($swapIdx < 0 || $swapIdx >= $count) {
+            return false;
+        }
+
+        $current = $rows[$targetIdx];
+        $neighbor = $rows[$swapIdx];
+
+        $this->execute(
+            "UPDATE `{$this->table}` SET `urutan` = :u WHERE `{$this->primaryKey}` = :id",
+            ['u' => (int) $neighbor->urutan, 'id' => $current->id]
+        );
+        $this->execute(
+            "UPDATE `{$this->table}` SET `urutan` = :u WHERE `{$this->primaryKey}` = :id",
+            ['u' => (int) $current->urutan, 'id' => $neighbor->id]
+        );
+
+        return true;
+    }
+
+    /**
+     * Menyimpan urutan baru dari daftar ID terurut (hasil drag-and-drop).
+     *
+     * @param list<int> $orderedIds
+     */
+    public function saveOrder(array $orderedIds): void
+    {
+        $pos = 1;
+        foreach ($orderedIds as $id) {
+            $intId = (int) $id;
+            if ($intId > 0) {
+                $this->execute(
+                    "UPDATE `{$this->table}` SET `urutan` = :u WHERE `{$this->primaryKey}` = :id",
+                    ['u' => $pos++, 'id' => $intId]
+                );
+            }
+        }
+    }
+
+    /**
      * @param array<string, mixed> $params
      * @return list<object>
      */

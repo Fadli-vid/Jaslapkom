@@ -2,18 +2,15 @@
 <html lang="id">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <title><?= e($title ?? 'Login') ?> | Pelayanan Servis</title>
-  <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
-  <link rel="stylesheet" href="<?= e(asset('tampilan/bower_components/bootstrap/dist/css/bootstrap.min.css')) ?>">
-  <link rel="stylesheet" href="<?= e(asset('tampilan/bower_components/font-awesome/css/font-awesome.min.css')) ?>">
-  <link rel="stylesheet" href="<?= e(asset('tampilan/bower_components/Ionicons/css/ionicons.min.css')) ?>">
-  <link rel="stylesheet" href="<?= e(asset('tampilan/dist/css/AdminLTE.min.css')) ?>">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,600,700">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><?= e($title ?? 'Portal Login') ?> | Tekno Jago</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inder&family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="<?= e(asset('tampilan/custom/user.css')) ?>">
+  <link rel="stylesheet" href="<?= e(asset('tampilan/custom/portal.css')) ?>">
 </head>
-<body class="hold-transition login-page" style="background: #ecf0f5 url('<?= e(asset('gambar/teknojago.png')) ?>') no-repeat center center fixed; background-size: cover;">
+<body class="u-body-auth">
   <?= $content ?? '' ?>
-  <script src="<?= e(asset('tampilan/bower_components/jquery/dist/jquery.min.js')) ?>"></script>
-  <script src="<?= e(asset('tampilan/bower_components/bootstrap/dist/js/bootstrap.min.js')) ?>"></script>
 </body>
 </html>

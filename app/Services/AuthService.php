@@ -81,6 +81,30 @@ final class AuthService
         return $user;
     }
 
+    /**
+     * Mendeteksi otomatis role Portal (Admin atau Staff) dari kredensial login.
+     *
+     * @return array{role: string, user: object}|null
+     */
+    public function attemptPortal(string $identifier, string $password): ?array
+    {
+        if ($identifier === '' || $password === '') {
+            return null;
+        }
+
+        foreach ([Auth::ROLE_ADMIN, Auth::ROLE_STAFF] as $role) {
+            $user = $this->attempt($role, $identifier, $password);
+            if ($user !== null) {
+                return [
+                    'role' => $role,
+                    'user' => $user,
+                ];
+            }
+        }
+
+        return null;
+    }
+
     private function upgradePassword(string $role, object $user, string $plainPassword): void
     {
         $newHash = self::hashPassword($plainPassword);

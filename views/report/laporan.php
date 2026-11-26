@@ -9,6 +9,7 @@
     table { width: 100%; border-collapse: collapse; margin-top: 12px; }
     th, td { border: 1px solid #000; padding: 6px; text-align: left; }
     th { background: #32b6d1; color: #000; text-align: center; }
+    tfoot td { font-weight: bold; background: #f1f5f9; }
     .no-print { margin-bottom: 12px; }
     @media print { .no-print { display: none; } }
   </style>
@@ -19,6 +20,9 @@
   </div>
   <h2><?= e($profil->nama_web ?? 'Laporan Transaksi Servis') ?></h2>
   <p>Dicetak pada: <?= e(date('d-m-Y H:i')) ?> oleh <?= e($printer ?? 'Staff') ?>
+    <?php if (!empty($statusFilter)): ?>
+      | Status: <b><?= e($statusFilter) ?></b>
+    <?php endif; ?>
     <?php if (!empty($tglAwal) && !empty($tglAkhir)): ?>
       | Periode: <?= e($tglAwal) ?> s/d <?= e($tglAkhir) ?>
     <?php endif; ?>
@@ -50,6 +54,12 @@
         </tr>
       <?php endforeach; ?>
     </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="7" style="text-align:right;">Total Biaya (<?= count($items) ?> transaksi)</td>
+        <td>Rp. <?= number_format((int) ($totalBiaya ?? 0), 0, ',', '.') ?>,00</td>
+      </tr>
+    </tfoot>
   </table>
 </body>
 </html>

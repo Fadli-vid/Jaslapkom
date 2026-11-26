@@ -14,6 +14,7 @@ use App\Models\DaftarServiceModel;
 use App\Models\PelangganModel;
 use App\Models\RiwayatModel;
 use App\Models\TampilanModel;
+use App\Models\TransaksiModel;
 use App\Services\AuthService;
 use App\Services\OrderService;
 use Throwable;
@@ -37,26 +38,29 @@ final class PelangganOrderController
         $this->orderService = new OrderService();
     }
 
+    /**
+     * Halaman khusus Riwayat Pesanan Selesai (yang sudah diterima pelanggan).
+     */
     public function index(Request $request): void
     {
         $idPelanggan = (string) Auth::id(Auth::ROLE_PELANGGAN);
         Response::html(View::render('pelanggan/pemesanan', [
-            'title' => 'Daftar Pesanan Saya',
+            'title' => 'Riwayat Pesanan Selesai',
             'profil' => $this->tampilanModel->getProfile(),
-            'orders' => $this->riwayatModel->getByPelanggan($idPelanggan),
-            'success' => Session::flash('success'),
+            'orders' => $this->riwayatModel->getSelesaiByPelanggan($idPelanggan),
+            'activeCount' => count($this->riwayatModel->getAktifByPelanggan($idPelanggan)),
         ], 'layouts/pelanggan'));
     }
 
     public function createForm(Request $request): void
     {
         Response::html(View::render('pelanggan/pesan', [
-            'title' => 'Pesan Layanan Servis',
+            'title' => 'Reservasi Service',
             'profil' => $this->tampilanModel->getProfile(),
-            'serviceList' => $this->serviceModel->all('id ASC'),
-            'sparepartList' => $this->sparepartModel->all('id ASC'),
-            'error' => Session::flash('error'),
-            'success' => Session::flash('success'),
+            'serviceList' => $this->serviceModel->all('urutan ASC, id ASC'),
+            'sparepartList' => $this->sparepartModel->getCatalog(),
+            'selectedService' => (int) $request->query('service_id', 0),
+            'selectedSparepart' => (int) $request->query('sparepart_id', 0),
         ], 'layouts/pelanggan'));
     }
 
@@ -72,17 +76,17 @@ final class PelangganOrderController
                 'kelengkapan' => (string) $request->input('kelengkapan', ''),
                 'keterangan' => (string) $request->input('keterangan', ''),
                 'estimasi' => (string) $request->input('estimasi', ''),
-                'status' => 'Menunggu',
+                'status' => TransaksiModel::STATUS_MENUNGGU,
                 'jenis_layanan' => $request->input('jenis_layanan'),
                 'jenis_sparepart' => $request->input('pilih_sparepart'),
                 'biaya_tambah' => 0,
                 'kode_diskon' => (string) $request->input('kode_diskon', ''),
             ]);
 
-            Session::flash('success', "Pesanan berhasil dibuat dengan nomor invoice {$invoice}.");
-            Response::redirect(url('/pelanggan/pesanan'));
+            Session::flash('success', "Reservasi berhasil dibuat dengan nomor invoice {$invoice}.");
+            Response::redirect(url('/status?invoice=' . urlencode($invoice)));
         } catch (Throwable $e) {
-            Session::flash('error', 'Terjadi kesalahan saat mengirim pesanan.');
+            Session::flash('error', 'Terjadi kesalahan saat mengirim reservasi. Pastikan semua field terisi benar.');
             Response::redirect(url('/pelanggan/pesan'));
         }
     }
@@ -93,11 +97,9 @@ final class PelangganOrderController
         $pelanggan = $this->pelangganModel->find($idPelanggan);
 
         Response::html(View::render('pelanggan/edit_profil', [
-            'title' => 'Edit Profil Saya',
+            'title' => 'Edit Kredensial User',
             'profil' => $this->tampilanModel->getProfile(),
             'pelanggan' => $pelanggan,
-            'success' => Session::flash('success'),
-            'error' => Session::flash('error'),
         ], 'layouts/pelanggan'));
     }
 
@@ -118,7 +120,7 @@ final class PelangganOrderController
         $this->pelangganModel->updateProfile($idPelanggan, $nama, $alamat, $noHp, $passwordHash);
         Session::set('pelanggan_nama', $nama);
 
-        Session::flash('success', 'Profil berhasil diperbarui.');
+        Session::flash('success', 'Perubahan identitas akun berhasil disimpan.');
         Response::redirect(url('/pelanggan/profil'));
     }
 }

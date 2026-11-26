@@ -25,8 +25,7 @@ final class RiwayatModel extends BaseModel
     }
 
     /**
-     * Mengambil riwayat transaksi milik pelanggan berdasarkan ID pelanggan
-     * tanpa bergantung pada kesamaan nama (tetap aman jika nama profil diubah).
+     * Mengambil seluruh riwayat transaksi milik pelanggan berdasarkan ID pelanggan.
      *
      * @return list<object>
      */
@@ -39,6 +38,49 @@ final class RiwayatModel extends BaseModel
              WHERE r.`no_pelanggan` = :id_pelanggan
              ORDER BY t.`tanggal_masuk` DESC, t.`invoice` DESC',
             ['id_pelanggan' => $idPelanggan]
+        );
+    }
+
+    /**
+     * Mengambil pesanan aktif (Menunggu, Dikerjakan, Selesai (Menunggu Diambil)).
+     *
+     * @return list<object>
+     */
+    public function getAktifByPelanggan(string $idPelanggan): array
+    {
+        return $this->fetchAll(
+            "SELECT t.*, r.id_riwayat, r.no_pelanggan, r.no_transaksi
+             FROM `riwayat` r
+             INNER JOIN `transaksi` t ON t.`invoice` = r.`no_transaksi`
+             WHERE r.`no_pelanggan` = :id_pelanggan
+               AND t.`status` != :status_diterima
+               AND (t.`nama_pengambil` = '' OR t.`nama_pengambil` IS NULL)
+             ORDER BY t.`tanggal_masuk` DESC, t.`invoice` DESC",
+            [
+                'id_pelanggan' => $idPelanggan,
+                'status_diterima' => TransaksiModel::STATUS_DITERIMA,
+            ]
+        );
+    }
+
+    /**
+     * Mengambil riwayat pesanan yang sudah selesai & diterima pelanggan.
+     *
+     * @return list<object>
+     */
+    public function getSelesaiByPelanggan(string $idPelanggan): array
+    {
+        return $this->fetchAll(
+            "SELECT t.*, r.id_riwayat, r.no_pelanggan, r.no_transaksi
+             FROM `riwayat` r
+             INNER JOIN `transaksi` t ON t.`invoice` = r.`no_transaksi`
+             WHERE r.`no_pelanggan` = :id_pelanggan
+               AND (t.`status` = :status_diterima OR (t.`nama_pengambil` != '' AND t.`nama_pengambil` IS NOT NULL))
+             ORDER BY t.`tanggal_selesai` DESC, t.`invoice` DESC",
+            [
+                'id_pelanggan' => $idPelanggan,
+                'status_diterima' => TransaksiModel::STATUS_DITERIMA,
+            ]
         );
     }
 }

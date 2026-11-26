@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 use App\Core\Auth;
 
-$namaWeb = $profil->nama_web ?? config('app.name', 'TeknoJago Service Center');
-$telepon = $profil->telepon ?? '';
-$alamat = $profil->alamat ?? '';
-$waNomor = preg_replace('/\D/', '', (string) $telepon);
+$namaWeb = $profil->nama_web ?? config('app.name', 'Tekno Jago');
+$telepon = (string) ($profil->telepon ?? '');
+$alamat = (string) ($profil->alamat ?? '');
+$waNomor = preg_replace('/\D/', '', $telepon);
 if (str_starts_with($waNomor, '0')) {
     $waNomor = '62' . substr($waNomor, 1);
 }
@@ -17,71 +17,100 @@ $isPelanggan = Auth::check(Auth::ROLE_PELANGGAN);
 <html lang="id">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <title><?= e($title ?? $namaWeb) ?></title>
-  <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
-  <link rel="stylesheet" href="<?= e(asset('tampilan/bower_components/bootstrap/dist/css/bootstrap.min.css')) ?>">
-  <link rel="stylesheet" href="<?= e(asset('tampilan/bower_components/font-awesome/css/font-awesome.min.css')) ?>">
-  <link rel="stylesheet" href="<?= e(asset('tampilan/bower_components/Ionicons/css/ionicons.min.css')) ?>">
-  <link rel="stylesheet" href="<?= e(asset('tampilan/bower_components/select2/dist/css/select2.min.css')) ?>">
-  <link rel="stylesheet" href="<?= e(asset('tampilan/dist/css/AdminLTE.min.css')) ?>">
-  <link rel="stylesheet" href="<?= e(asset('tampilan/dist/css/skins/_all-skins.min.css')) ?>">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,600,700">
-  <style>
-    .carousel-image { width: 100%; max-height: 420px; object-fit: cover; }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><?= e($title ?? $namaWeb) ?> | <?= e($namaWeb) ?></title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anonymous+Pro:wght@700&family=Inder&family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.5.0/fonts/remixicon.css">
+  <link rel="stylesheet" href="<?= e(asset('tampilan/custom/user.css')) ?>">
 </head>
-<body class="hold-transition skin-blue layout-top-nav">
-  <div class="wrapper">
-    <header class="main-header">
-      <nav class="navbar navbar-static-top">
-        <div class="container">
-          <div class="navbar-header">
-            <a href="<?= e(url('/')) ?>" class="navbar-brand"><b><?= e($namaWeb) ?></b></a>
-            <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#navbar-collapse">
-              <i class="fa fa-bars"></i>
+<body>
+  <div class="u-page-wrapper">
+    <?php require BASE_PATH . '/views/partials/demo_banner.php'; ?>
+    <header class="u-navbar">
+      <div class="u-navbar-inner">
+        <a href="<?= e(url('/')) ?>" class="u-brand-link" aria-label="<?= e($namaWeb) ?>">
+          <img src="<?= e(asset('gambar/ui/logo_teknojago.png')) ?>" alt="<?= e($namaWeb) ?>" class="u-brand-logo">
+        </a>
+
+        <div class="u-nav-actions">
+          <?php if ($isPelanggan): ?>
+            <button type="button" class="u-profile-trigger" id="uProfileBtn" aria-expanded="false" aria-controls="uProfilePopover">
+              <span class="u-profile-icon" aria-hidden="true">
+                <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" width="28" height="28">
+                  <circle cx="18" cy="11" r="6.5" stroke="#F8FAFC" stroke-width="3.2"/>
+                  <path d="M5 31C5 25.5 9.5 22 18 22C26.5 22 31 25.5 31 31" stroke="#F8FAFC" stroke-width="3.2" stroke-linecap="round"/>
+                </svg>
+              </span>
+              <span>Profil</span>
             </button>
-          </div>
-          <div class="collapse navbar-collapse pull-right" id="navbar-collapse">
-            <ul class="nav navbar-nav">
-              <?php if ($waNomor !== ''): ?>
-              <li>
-                <a href="https://wa.me/<?= e($waNomor) ?>" target="_blank">
-                  <b>Hubungi Kami</b> (<i class="fa fa-phone"></i> <?= e($telepon) ?>)
-                </a>
-              </li>
-              <?php endif; ?>
-              <li><a href="<?= e(url('/bantuan')) ?>"><i class="fa fa-question-circle"></i> <b>Bantuan</b></a></li>
-              <?php if ($isPelanggan): ?>
-                <li><a href="<?= e(url('/pelanggan/pesanan')) ?>"><i class="fa fa-list"></i> <b>Pesanan Saya</b></a></li>
-                <li><a href="<?= e(url('/pelanggan/profil')) ?>"><i class="fa fa-user"></i> <b><?= e(Auth::name(Auth::ROLE_PELANGGAN)) ?></b></a></li>
-                <li><a href="<?= e(url('/auth/logout?role=pelanggan')) ?>"><i class="fa fa-sign-out"></i> <b>Logout</b></a></li>
-              <?php else: ?>
-                <li><a href="<?= e(url('/auth/user')) ?>"><i class="fa fa-sign-in"></i> <b>Login</b></a></li>
-              <?php endif; ?>
-            </ul>
-          </div>
+
+            <div class="u-profile-popover" id="uProfilePopover" role="menu">
+              <div class="u-popover-user">
+                <strong><?= e(Auth::name(Auth::ROLE_PELANGGAN)) ?></strong>
+                ID: <?= e((string) Auth::id(Auth::ROLE_PELANGGAN)) ?>
+              </div>
+              <a href="<?= e(url('/pelanggan/profil')) ?>" class="u-popover-tile" role="menuitem">
+                <img src="<?= e(asset('gambar/ui/icon_edit_identity.svg')) ?>" alt="">
+                <span>Ubah Identitas</span>
+              </a>
+              <a href="<?= e(url('/pelanggan/riwayat')) ?>" class="u-popover-tile" role="menuitem">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#0B0E14" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <polyline points="12 7 12 12 15.5 14"></polyline>
+                </svg>
+                <span>Riwayat Selesai</span>
+              </a>
+              <a href="<?= e(url('/auth/logout?role=pelanggan')) ?>" class="u-popover-tile" role="menuitem">
+                <img src="<?= e(asset('gambar/ui/icon_logout.svg')) ?>" alt="">
+                <span>Logout</span>
+              </a>
+            </div>
+          <?php else: ?>
+            <a href="<?= e(url('/auth/user')) ?>" class="u-btn u-btn-primary">Login</a>
+          <?php endif; ?>
         </div>
-      </nav>
+      </div>
     </header>
 
-    <div class="content-wrapper">
+    <main class="u-main">
       <?= $content ?? '' ?>
-    </div>
+    </main>
 
-    <footer class="main-footer">
-      <div class="container">
-        <strong><?= e($alamat) ?> | <?= e($namaWeb) ?></strong>
+    <footer class="u-footer">
+      <div class="u-footer-inner">
+        <div class="u-footer-address">
+          <?= e($alamat) ?><?= $alamat !== '' ? ' | ' : '' ?><?= e($namaWeb) ?>
+        </div>
+        <?php if ($waNomor !== ''): ?>
+          <a href="https://wa.me/<?= e($waNomor) ?>?text=Halo%20saya%20ingin%20bertanya%20tentang%20layanan%20servis" target="_blank" rel="noopener" class="u-btn-wa">
+            <img src="<?= e(asset('gambar/ui/icon_whatsapp.svg')) ?>" alt="WhatsApp">
+            <span>Hubungi Kami</span>
+          </a>
+        <?php endif; ?>
       </div>
     </footer>
   </div>
 
-  <script src="<?= e(asset('tampilan/bower_components/jquery/dist/jquery.min.js')) ?>"></script>
-  <script src="<?= e(asset('tampilan/bower_components/bootstrap/dist/js/bootstrap.min.js')) ?>"></script>
-  <script src="<?= e(asset('tampilan/bower_components/select2/dist/js/select2.full.min.js')) ?>"></script>
-  <script src="<?= e(asset('tampilan/bower_components/jquery-slimscroll/jquery.slimscroll.min.js')) ?>"></script>
-  <script src="<?= e(asset('tampilan/bower_components/fastclick/lib/fastclick.js')) ?>"></script>
-  <script src="<?= e(asset('tampilan/dist/js/adminlte.min.js')) ?>"></script>
-  <script>$(function(){ $('.select2').select2(); });</script>
+  <script>
+  (function() {
+    var btn = document.getElementById('uProfileBtn');
+    var pop = document.getElementById('uProfilePopover');
+    if (btn && pop) {
+      btn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        var open = pop.classList.toggle('is-open');
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+      document.addEventListener('click', function(e) {
+        if (!pop.contains(e.target) && e.target !== btn) {
+          pop.classList.remove('is-open');
+          btn.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
+  })();
+  </script>
 </body>
 </html>

@@ -10,13 +10,14 @@ use App\Models\DaftarModel;
 use App\Models\DaftarServiceModel;
 use App\Models\PelangganModel;
 use App\Models\RiwayatModel;
+use App\Models\TampilanModel;
 use App\Models\TransaksiModel;
 use InvalidArgumentException;
 use PDO;
 
 /**
  * Layanan pemesanan & transaksi servis (generate invoice, hitung biaya/diskon,
- * serta penyimpanan transaksi + riwayat secara atomik).
+ * validasi transisi status baku, serta penyimpanan atomik transaksi + riwayat).
  */
 final class OrderService
 {
@@ -25,19 +26,22 @@ final class OrderService
     private PelangganModel $pelangganModel;
     private DaftarServiceModel $serviceModel;
     private DaftarModel $sparepartModel;
+    private TampilanModel $tampilanModel;
 
     public function __construct(
         ?TransaksiModel $transaksiModel = null,
         ?RiwayatModel $riwayatModel = null,
         ?PelangganModel $pelangganModel = null,
         ?DaftarServiceModel $serviceModel = null,
-        ?DaftarModel $sparepartModel = null
+        ?DaftarModel $sparepartModel = null,
+        ?TampilanModel $tampilanModel = null
     ) {
         $this->transaksiModel = $transaksiModel ?? new TransaksiModel();
         $this->riwayatModel = $riwayatModel ?? new RiwayatModel();
         $this->pelangganModel = $pelangganModel ?? new PelangganModel();
         $this->serviceModel = $serviceModel ?? new DaftarServiceModel();
         $this->sparepartModel = $sparepartModel ?? new DaftarModel();
+        $this->tampilanModel = $tampilanModel ?? new TampilanModel();
     }
 
     public function generateInvoice(?string $dateYmd = null): string
@@ -51,6 +55,29 @@ final class OrderService
         }
 
         return $prefix . $seq;
+    }
+
+    /**
+     * Membaca konfigurasi promo aktif dari tabel `tulisan` dengan fallback ke `.env`.
+     *
+     * @return array{code: string, percent: int}
+     */
+    public function getDiscountConfig(): array
+    {
+        $profil = $this->tampilanModel->getProfile();
+
+        $code = isset($profil->kode_diskon) && trim((string) $profil->kode_diskon) !== ''
+            ? strtoupper(trim((string) $profil->kode_diskon))
+            : strtoupper(trim((string) Config::get('app.discount.code', 'WEBPOKE20')));
+
+        $percent = isset($profil->diskon_persen)
+            ? (int) $profil->diskon_persen
+            : (int) Config::get('app.discount.percent', 20);
+
+        return [
+            'code' => $code,
+            'percent' => max(0, min(100, $percent)),
+        ];
     }
 
     /**
@@ -87,12 +114,10 @@ final class OrderService
         $biayaTambah = max(0, $biayaTambah);
         $subtotal = $hargaLayanan + $hargaSparepart + $biayaTambah;
 
+        $discount = $this->getDiscountConfig();
         $diskonPersen = 0;
-        $configuredCode = strtoupper((string) Config::get('app.discount.code', 'WEBPOKE20'));
-        $configuredPercent = max(0, min(100, (int) Config::get('app.discount.percent', 20)));
-
-        if ($configuredCode !== '' && strtoupper(trim($kodeDiskon)) === $configuredCode) {
-            $diskonPersen = $configuredPercent;
+        if ($discount['code'] !== '' && strtoupper(trim($kodeDiskon)) === $discount['code']) {
+            $diskonPersen = $discount['percent'];
         }
 
         $total = (int) round($subtotal - ($subtotal * ($diskonPersen / 100)));
@@ -152,7 +177,7 @@ final class OrderService
                 'keluhan' => trim((string) $input['keluhan']),
                 'kelengkapan' => trim((string) $input['kelengkapan']),
                 'keterangan' => trim((string) $input['keterangan']),
-                'status' => trim((string) ($input['status'] ?? 'Menunggu')),
+                'status' => trim((string) ($input['status'] ?? TransaksiModel::STATUS_MENUNGGU)),
                 'biaya' => $cost['total'],
                 'jenis_layanan' => $layananId,
                 'jenis_sparepart' => $sparepartId,
@@ -165,6 +190,10 @@ final class OrderService
         });
     }
 
+    /**
+     * Memperbarui progres transaksi aktif (bebas double-counting biaya tambahan).
+     * Transisi ke 'Selesai (Diterima)' wajib melalui markTaken().
+     */
     public function updateProgress(
         string $invoice,
         string $status,
@@ -173,12 +202,21 @@ final class OrderService
         string $keterangan,
         string $estimasi
     ): bool {
-        $totalBiaya = max(0, $biayaDasar) + max(0, $biayaTambah);
+        if (!in_array($status, TransaksiModel::ACTIVE_STATUSES, true)) {
+            throw new InvalidArgumentException(
+                'Status "' . $status . '" tidak valid untuk pembaruan progres. Gunakan aksi Serahkan/Ambil untuk menandai Selesai (Diterima).'
+            );
+        }
+
+        $safeDasar = max(0, $biayaDasar);
+        $safeTambah = max(0, $biayaTambah);
+        $totalBiaya = $safeDasar + $safeTambah;
+
         return $this->transaksiModel->updateProgress(
             $invoice,
             $status,
             $totalBiaya,
-            max(0, $biayaTambah),
+            $safeTambah,
             $keterangan,
             $estimasi
         );

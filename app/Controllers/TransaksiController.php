@@ -13,6 +13,7 @@ use App\Models\DaftarServiceModel;
 use App\Models\PelangganModel;
 use App\Models\TransaksiModel;
 use App\Services\OrderService;
+use InvalidArgumentException;
 use Throwable;
 
 final class TransaksiController
@@ -34,12 +35,19 @@ final class TransaksiController
 
     public function index(Request $request): void
     {
+        $statusFilter = trim((string) $request->query('status', ''));
+        if (!in_array($statusFilter, TransaksiModel::ACTIVE_STATUSES, true)) {
+            $statusFilter = '';
+        }
+
         Response::html(View::render('transaksi/index', [
             'title' => 'Data Transaksi Aktif',
-            'transaksiList' => $this->transaksiModel->getAktif(),
+            'transaksiList' => $this->transaksiModel->getAktif($statusFilter !== '' ? $statusFilter : null),
+            'statusFilter' => $statusFilter,
+            'stats' => $this->transaksiModel->getSummaryStats(),
             'pelangganList' => $this->pelangganModel->all('nama ASC'),
-            'serviceList' => $this->serviceModel->all('id ASC'),
-            'sparepartList' => $this->sparepartModel->all('id ASC'),
+            'serviceList' => $this->serviceModel->all('urutan ASC, id ASC'),
+            'sparepartList' => $this->sparepartModel->getCatalog(),
             'success' => Session::flash('success'),
             'error' => Session::flash('error'),
         ], 'layouts/staff'));
@@ -51,15 +59,15 @@ final class TransaksiController
             'title' => 'Data Transaksi Selesai',
             'transaksiList' => $this->transaksiModel->getSelesai(),
             'pelangganList' => $this->pelangganModel->all('nama ASC'),
-            'serviceList' => $this->serviceModel->all('id ASC'),
-            'sparepartList' => $this->sparepartModel->all('id ASC'),
+            'serviceList' => $this->serviceModel->all('urutan ASC, id ASC'),
+            'sparepartList' => $this->sparepartModel->getCatalog(),
         ], 'layouts/staff'));
     }
 
     public function detail(Request $request): void
     {
         $invoice = trim((string) $request->query('invoice', ''));
-        $data = $invoice !== '' ? $this->transaksiModel->find($invoice) : null;
+        $data = $invoice !== '' ? $this->transaksiModel->findDetailWithCatalog($invoice) : null;
         if ($data === null) {
             Session::flash('error', "Invoice '{$invoice}' tidak ditemukan.");
             Response::redirect(url('/transaksi'));
@@ -75,7 +83,7 @@ final class TransaksiController
     public function detailSelesai(Request $request): void
     {
         $invoice = trim((string) $request->query('invoice', ''));
-        $data = $invoice !== '' ? $this->transaksiModel->find($invoice) : null;
+        $data = $invoice !== '' ? $this->transaksiModel->findDetailWithCatalog($invoice) : null;
         if ($data === null) {
             Session::flash('error', "Invoice '{$invoice}' tidak ditemukan.");
             Response::redirect(url('/transaksi/selesai'));
@@ -98,7 +106,7 @@ final class TransaksiController
                 'kelengkapan' => (string) $request->input('kelengkapan', ''),
                 'keterangan' => (string) $request->input('keterangan', ''),
                 'estimasi' => (string) $request->input('estimasi', ''),
-                'status' => 'Pemeriksaan Awal',
+                'status' => TransaksiModel::STATUS_MENUNGGU,
                 'jenis_layanan' => $request->input('jenis_layanan'),
                 'jenis_sparepart' => $request->input('pilih_sparepart'),
                 'biaya_tambah' => (int) $request->input('biaya_tambahan', 0),
@@ -116,14 +124,18 @@ final class TransaksiController
     {
         $invoice = trim((string) $request->input('invoice', ''));
         $status = trim((string) $request->input('status', ''));
-        $biaya = (int) $request->input('biaya', 0);
+        $biayaDasar = (int) $request->input('biaya', 0);
         $biayaTambah = (int) $request->input('biaya_tambah', 0);
         $keterangan = trim((string) $request->input('keterangan', ''));
         $estimasi = trim((string) $request->input('estimasi', ''));
 
         if ($invoice !== '') {
-            $this->orderService->updateProgress($invoice, $status, $biaya, $biayaTambah, $keterangan, $estimasi);
-            Session::flash('success', "Transaksi {$invoice} berhasil diperbarui.");
+            try {
+                $this->orderService->updateProgress($invoice, $status, $biayaDasar, $biayaTambah, $keterangan, $estimasi);
+                Session::flash('success', "Transaksi {$invoice} berhasil diperbarui.");
+            } catch (InvalidArgumentException $e) {
+                Session::flash('error', $e->getMessage());
+            }
         }
 
         Response::redirect(url('/transaksi'));
@@ -136,7 +148,7 @@ final class TransaksiController
 
         if ($invoice !== '' && $namaPengambil !== '') {
             $this->orderService->markTaken($invoice, $namaPengambil);
-            Session::flash('success', "Barang untuk invoice {$invoice} ditandai sudah diambil.");
+            Session::flash('success', "Barang untuk invoice {$invoice} ditandai Selesai (Diterima).");
         }
 
         Response::redirect(url('/transaksi'));

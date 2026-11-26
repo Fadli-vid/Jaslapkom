@@ -1,32 +1,46 @@
-<div style="position: fixed; top: 20px; right: 20px; z-index: 1000;">
-  <a href="<?= e(url('/auth/user')) ?>" class="btn btn-info" style="border-radius: 20px; font-weight: 600;">
-    <i class="fa fa-user"></i> Login Pelanggan
-  </a>
-</div>
+<div class="u-auth-shell">
+  <div class="u-auth-hero">
+    <img src="<?= e(asset('gambar/ui/auth_hero.png')) ?>" alt="Portal Admin & Staff Tekno Jago">
+  </div>
 
-<div class="login-box">
-  <div class="login-box-body" style="border-radius: 14px; box-shadow: 0 8px 32px rgba(31,38,135,0.18);">
-    <p class="login-box-msg" style="font-size: 18px; font-weight: 600;">Silahkan Login (Admin / Staff)</p>
+  <div class="u-auth-panel">
+    <h1 class="u-auth-title">Portal Login Admin</h1>
 
-    <?php require BASE_PATH . '/views/partials/flash.php'; ?>
+    <?php if (!empty($error)): ?>
+      <div class="u-alert u-alert-error"><?= e($error) ?></div>
+    <?php endif; ?>
 
-    <form action="<?= e(url('/auth/staff')) ?>" method="post">
+    <form action="<?= e(url('/auth/staff')) ?>" method="post" autocomplete="off">
       <?= csrf_field() ?>
-      <div class="form-group has-feedback">
-        <input name="username" type="text" class="form-control" placeholder="Username" required>
-        <span class="glyphicon glyphicon-user form-control-feedback"></span>
+
+      <div class="u-auth-field">
+        <label for="username" class="u-auth-label">Username</label>
+        <input id="username" name="username" type="text" class="u-auth-input" placeholder="Masukkan Username" required>
       </div>
-      <div class="form-group has-feedback">
-        <input name="password" type="password" class="form-control" placeholder="Password" required>
-        <span class="glyphicon glyphicon-lock form-control-feedback"></span>
+
+      <div class="u-auth-field">
+        <label for="password" class="u-auth-label">Password</label>
+        <input id="password" name="password" type="password" class="u-auth-input" placeholder="Masukkan Password" required>
       </div>
-      <div class="form-group">
-        <select name="level" class="form-control" required>
-          <option value="admin">Admin</option>
-          <option value="staff">Staff</option>
-        </select>
-      </div>
-      <button type="submit" class="btn btn-primary btn-block btn-flat">Login</button>
+
+      <button type="submit" class="u-auth-btn-primary">Login Portal</button>
     </form>
+
+    <?php if (is_demo_mode()): ?>
+      <div class="u-demo-card">
+        <div class="u-demo-card-head">
+          <span>Akun Demo Portal (Read-Only)</span>
+          <a href="<?= e(url('/auth/user')) ?>" class="u-demo-link">Login Pelanggan &rarr;</a>
+        </div>
+        <div class="u-demo-cred-row">
+          <div><strong>Admin:</strong> <code>agung123</code> / <code>12345</code></div>
+          <button type="button" class="u-demo-fill-btn" onclick="document.getElementById('username').value='agung123';document.getElementById('password').value='12345';">Isi Admin</button>
+        </div>
+        <div class="u-demo-cred-row">
+          <div><strong>Staff:</strong> <code>staff</code> / <code>staff</code></div>
+          <button type="button" class="u-demo-fill-btn" onclick="document.getElementById('username').value='staff';document.getElementById('password').value='staff';">Isi Staff</button>
+        </div>
+      </div>
+    <?php endif; ?>
   </div>
 </div>

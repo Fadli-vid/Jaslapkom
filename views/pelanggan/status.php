@@ -1,34 +1,75 @@
-<section class="content">
-  <div class="container">
-    <div style="margin-bottom: 15px;">
-      <a href="<?= e(url('/')) ?>" class="btn btn-default"><i class="fa fa-arrow-left"></i> Kembali</a>
+<div class="u-container">
+  <div class="u-page-head">
+    <div>
+      <div class="u-breadcrumb"><a href="<?= e(url('/')) ?>">Beranda</a> / Detail Pesanan</div>
+      <h1 class="u-page-title">Detail Pesanan</h1>
+      <p class="u-page-subtitle">Pantau proses servis dan informasi barang Anda.</p>
+    </div>
+    <div class="u-section-actions">
+      <a href="<?= e(url('/')) ?>" class="u-btn u-btn-outline">&larr; Kembali</a>
+      <a href="<?= e(url('/cetak/invoice?invoice=' . urlencode((string) $data->invoice))) ?>" target="_blank" class="u-btn u-btn-primary">
+        Cetak Nota
+      </a>
+    </div>
+  </div>
+
+  <?php require BASE_PATH . '/views/partials/user_flash.php'; ?>
+
+  <div class="u-detail-grid-order">
+    <!-- Panel Kiri: Informasi Status Barang -->
+    <div class="u-panel">
+      <div class="u-panel-header">
+        <h2 class="u-panel-title">Informasi Status Barang</h2>
+      </div>
+      <div class="u-panel-stack">
+        <div class="u-info-tile">
+          <div class="u-info-label">No. Invoice</div>
+          <div class="u-info-value"><?= e($data->invoice) ?></div>
+        </div>
+        <div class="u-info-tile">
+          <div class="u-info-label">Nama Pelanggan</div>
+          <div class="u-info-value"><?= e($data->nama_pemilik) ?></div>
+        </div>
+        <div class="u-info-tile u-info-tile--row">
+          <div class="u-info-value" style="font-weight:500;">Status</div>
+          <span class="u-status-badge-dark"><?= e($data->status) ?></span>
+        </div>
+        <div class="u-info-tile">
+          <div class="u-info-label">Estimasi Pengerjaan</div>
+          <div class="u-info-value"><?= e($data->estimasi ?: 'Menunggu pemeriksaan teknisi') ?></div>
+        </div>
+        <div class="u-price-box">
+          <div>
+            <span class="u-price-box-label">Total Biaya</span>
+            <span class="u-price-box-value">Rp<?= number_format((int) $data->biaya, 0, ',', '.') ?></span>
+          </div>
+        </div>
+      </div>
     </div>
 
-    <div class="box box-solid box-primary">
-      <div class="box-header with-border">
-        <h3 class="box-title">Informasi Status Barang</h3>
+    <!-- Panel Kanan: Identitas Barang -->
+    <div class="u-panel">
+      <div class="u-panel-header">
+        <h2 class="u-panel-title">Identitas Barang</h2>
       </div>
-      <div class="box-body">
-        <p><b>No. Invoice:</b> <?= e($data->invoice) ?></p>
-        <p><b>Status:</b> <span class="label label-info"><?= e($data->status) ?></span></p>
-        <p><b>Nama Pelanggan:</b> <?= e($data->nama_pemilik) ?></p>
-        <p><b>Estimasi Pengerjaan:</b> <?= e($data->estimasi ?: '-') ?></p>
-        <p><b>Total Biaya:</b> Rp. <?= number_format((int) $data->biaya, 0, ',', '.') ?>,00</p>
-      </div>
-    </div>
-
-    <div class="box box-solid box-primary">
-      <div class="box-header with-border">
-        <h3 class="box-title">Identitas Barang</h3>
-      </div>
-      <div class="box-body">
-        <table class="table table-bordered">
-          <tr><th style="width:200px;">Nama Barang</th><td><?= e($data->nama_barang) ?></td></tr>
-          <tr><th>Keluhan</th><td><?= e($data->keluhan) ?></td></tr>
-          <tr><th>Kelengkapan</th><td><?= e($data->kelengkapan) ?></td></tr>
-          <tr><th>Keterangan</th><td><?= e($data->keterangan) ?></td></tr>
-        </table>
+      <div class="u-panel-stack">
+        <div class="u-info-tile">
+          <div class="u-info-label">Nama Barang</div>
+          <div class="u-info-value"><?= e($data->nama_barang) ?></div>
+        </div>
+        <div class="u-info-tile">
+          <div class="u-info-label">Keluhan</div>
+          <div class="u-info-value"><?= e($data->keluhan) ?></div>
+        </div>
+        <div class="u-info-tile">
+          <div class="u-info-label">Kelengkapan</div>
+          <div class="u-info-value"><?= e($data->kelengkapan) ?></div>
+        </div>
+        <div class="u-info-tile">
+          <div class="u-info-label">Keterangan</div>
+          <div class="u-info-value u-info-value--prose"><?= e($data->keterangan ?: '-') ?></div>
+        </div>
       </div>
     </div>
   </div>
-</section>
+</div>

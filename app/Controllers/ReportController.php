@@ -8,6 +8,8 @@ use App\Core\Auth;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\View;
+use App\Models\DaftarModel;
+use App\Models\DaftarServiceModel;
 use App\Models\TampilanModel;
 use App\Models\TransaksiModel;
 
@@ -15,13 +17,20 @@ final class ReportController
 {
     private TransaksiModel $transaksiModel;
     private TampilanModel $tampilanModel;
+    private DaftarServiceModel $serviceModel;
+    private DaftarModel $sparepartModel;
 
     public function __construct()
     {
         $this->transaksiModel = new TransaksiModel();
         $this->tampilanModel = new TampilanModel();
+        $this->serviceModel = new DaftarServiceModel();
+        $this->sparepartModel = new DaftarModel();
     }
 
+    /**
+     * Cetak Nota detail pemesanan (tanpa QR code).
+     */
     public function invoice(Request $request): void
     {
         $invoice = trim((string) $request->query('invoice', ''));
@@ -32,26 +41,14 @@ final class ReportController
         }
 
         $profil = $this->tampilanModel->getProfile();
-        $qrDir = BASE_PATH . '/gambar/qr';
-        if (!is_dir($qrDir)) {
-            mkdir($qrDir, 0755, true);
-        }
-
-        $qrRelPath = 'gambar/qr/code_' . preg_replace('/[^A-Za-z0-9_-]/', '', $invoice) . '.png';
-        $qrLib = BASE_PATH . '/library/phpqrcode/qrlib.php';
-        $hasQr = false;
-
-        if (is_file($qrLib)) {
-            require_once $qrLib;
-            $statusUrl = url('/status?invoice=' . urlencode($invoice));
-            \QRcode::png($statusUrl, BASE_PATH . '/' . $qrRelPath, 'M', 8, 1);
-            $hasQr = is_file(BASE_PATH . '/' . $qrRelPath);
-        }
+        $layanan = !empty($data->jenis_layanan) ? $this->serviceModel->find((int) $data->jenis_layanan) : null;
+        $sparepart = !empty($data->jenis_sparepart) ? $this->sparepartModel->find((int) $data->jenis_sparepart) : null;
 
         Response::html(View::render('report/invoice', [
             'data' => $data,
             'profil' => $profil,
-            'qrPath' => $hasQr ? asset($qrRelPath) : null,
+            'layanan' => $layanan,
+            'sparepart' => $sparepart,
         ]));
     }
 
@@ -59,10 +56,18 @@ final class ReportController
     {
         $tglAwal = trim((string) $request->input('tanggal_awal', ''));
         $tglAkhir = trim((string) $request->input('tanggal_akhir', ''));
+        $status = trim((string) $request->input('status', ''));
 
-        $items = ($tglAwal !== '' && $tglAkhir !== '')
-            ? $this->transaksiModel->getByDateRange($tglAwal, $tglAkhir)
-            : $this->transaksiModel->all('tanggal_masuk DESC, invoice DESC');
+        $items = $this->transaksiModel->getFiltered(
+            $status !== '' ? $status : null,
+            $tglAwal !== '' ? $tglAwal : null,
+            $tglAkhir !== '' ? $tglAkhir : null
+        );
+
+        $totalBiaya = 0;
+        foreach ($items as $row) {
+            $totalBiaya += (int) $row->biaya;
+        }
 
         $printer = Auth::check(Auth::ROLE_ADMIN)
             ? Auth::name(Auth::ROLE_ADMIN, 'Admin')
@@ -74,6 +79,8 @@ final class ReportController
             'printer' => $printer,
             'tglAwal' => $tglAwal,
             'tglAkhir' => $tglAkhir,
+            'statusFilter' => $status,
+            'totalBiaya' => $totalBiaya,
             'profil' => $this->tampilanModel->getProfile(),
         ]));
     }
@@ -85,7 +92,8 @@ final class ReportController
 
     public function excelLaporan(Request $request): void
     {
-        $items = $this->transaksiModel->all('tanggal_masuk DESC, invoice DESC');
+        $status = trim((string) $request->query('status', ''));
+        $items = $this->transaksiModel->getFiltered($status !== '' ? $status : null);
         $filename = 'laporan_transaksi_' . date('d-m-Y') . '.xls';
 
         if (!headers_sent()) {

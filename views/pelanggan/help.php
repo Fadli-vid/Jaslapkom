@@ -1,9 +1,25 @@
-<section class="content">
-  <div class="container">
-    <div class="callout callout-info">
-      <h4>Bantuan</h4>
-      <p>Silahkan melakukan scanning kode QR yang terdapat pada nota Anda atau memasukkan nomor invoice pada form Cek Status yang tersedia di halaman utama.</p>
+<div class="u-container">
+  <div class="u-page-head">
+    <div>
+      <div class="u-breadcrumb"><a href="<?= e(url('/')) ?>">Beranda</a> / Bantuan</div>
+      <h1 class="u-page-title">Pusat Bantuan</h1>
+      <p class="u-page-subtitle">Panduan cepat menggunakan layanan servis Tekno Jago.</p>
     </div>
-    <a href="<?= e(url('/')) ?>" class="btn btn-default"><i class="fa fa-arrow-left"></i> Kembali</a>
   </div>
-</section>
+
+  <div class="u-panel" style="margin-bottom: 44px;">
+    <div class="u-panel-stack">
+      <div class="u-info-tile">
+        <div class="u-info-label">Cara Cek Status Servis</div>
+        <div class="u-info-value u-info-value--prose">Masukkan nomor invoice dari nota Anda pada kolom "Cek Invoice" di halaman Beranda, atau klik langsung salah satu pesanan aktif Anda pada bagian "Pesanan Saya".</div>
+      </div>
+      <div class="u-info-tile">
+        <div class="u-info-label">Cara Reservasi Service</div>
+        <div class="u-info-value u-info-value--prose">Login menggunakan akun pelanggan, lalu klik tombol "+ Reservasi Service" di Beranda atau melalui halaman detail layanan/sparepart.</div>
+      </div>
+    </div>
+    <div class="u-form-actions">
+      <a href="<?= e(url('/')) ?>" class="u-btn u-btn-primary">&larr; Kembali ke Beranda</a>
+    </div>
+  </div>
+</div>
